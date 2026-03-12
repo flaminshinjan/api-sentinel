@@ -1,0 +1,79 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  monitors     Monitor[]
+  createdAt    DateTime  @default(now())
+}
+
+model Monitor {
+  id              String        @id @default(cuid())
+  userId          String
+  name            String
+  url             String
+  method          HttpMethod
+  expectedStatus  Int
+  timeoutMs       Int
+  intervalMinutes Int
+  isActive        Boolean       @default(true)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  checks          CheckResult[]
+  incidents       Incident[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([userId])
+}
+
+model CheckResult {
+  id             String      @id @default(cuid())
+  monitorId      String
+  status         CheckStatus
+  statusCode     Int?
+  responseTimeMs Int?
+  errorMessage   String?
+  checkedAt      DateTime    @default(now())
+  monitor        Monitor     @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@index([monitorId, checkedAt])
+}
+
+model Incident {
+  id         String         @id @default(cuid())
+  monitorId  String
+  title      String
+  status     IncidentStatus @default(OPEN)
+  openedAt   DateTime       @default(now())
+  resolvedAt DateTime?
+  monitor    Monitor        @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@index([monitorId, status])
+}
+
+enum HttpMethod {
+  GET
+  POST
+  PUT
+  PATCH
+  DELETE
+}
+
+enum CheckStatus {
+  SUCCESS
+  FAILED
+}
+
+enum IncidentStatus {
+  OPEN
+  RESOLVED
+}
